@@ -1,0 +1,206 @@
+---
+title: "Informalidad, ingresos e inflación en Cusco: reporte final"
+subtitle: "UNSAAC · Facultad de Economía · Análisis de Datos Económicos"
+author: "Ccalloquispe Alvarez, Yaedi Luz · Cuyo Lima, Lizbeth Maribel · Muñoz Mayhua, Shanda Melisa · Surco Quispe, Rosmery"
+date: "2026-II"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+    theme: flatly
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = "..")
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 8.4, fig.height = 5.6, dpi = 130)
+```
+
+```{r carga}
+source("scripts/01_indicadores_figuras.R", encoding = "UTF-8", local = knitr::knit_global())
+source("scripts/02_series_pronosticos.R", encoding = "UTF-8", local = knitr::knit_global())
+tabla <- function(x, ...) knitr::kable(x, format.args = list(decimal.mark = ","), ...)
+ult <- tail(ipc, 1)
+```
+
+```{r aviso, echo=FALSE, results='asis'}
+if (!usa_csv) cat("> **Versión preliminar.** No están los microdatos de la EPEN en `datos_raw/`. Las cifras de ingresos y empleo se transcriben del informe de la Entrega 2 y las Figuras 2, 6, 7 y 8 son aproximadas.\n")
+```
+
+# 1. Pregunta, datos y método
+
+¿Cómo se relacionan la informalidad, el sexo y la educación con el ingreso laboral en Cusco, y cómo ha evolucionado el nivel de precios que determina su poder adquisitivo?
+
+Se usan la Encuesta Permanente de Empleo Nacional (EPEN) 2023 del INEI, ponderada con `FAC300_ANUAL`, y el IPC de Cusco 2022–2024 (base diciembre 2021 = 100).
+
+# 2. Inflación y poder adquisitivo
+
+Entre diciembre de 2021 y diciembre de 2024 los precios subieron `r num(ult$ipc - 100, 1)` %.
+
+```{r f1, echo=FALSE, fig.height=5.4}
+f1
+```
+
+```{r f2, echo=FALSE, fig.height=5.4}
+f2
+```
+
+# 3. Empleo e ingresos
+
+```{r f3, echo=FALSE, fig.height=5.4}
+f3
+```
+
+```{r f4, echo=FALSE, fig.height=5.4}
+f4
+```
+
+```{r f5, echo=FALSE, fig.height=5.8}
+f5
+```
+
+# 4. Desigualdad
+
+```{r f6, echo=FALSE, fig.width=6.8, fig.height=7.2}
+f6
+```
+
+```{r f7, echo=FALSE, fig.height=5.9}
+f7
+```
+
+```{r f8, echo=FALSE, fig.height=5.8}
+f8
+```
+
+La Figura 8 muestra la relación **simple** entre educación e ingreso (cerca de 10 % por año). La regresión de la sección 6 da un efecto menor porque además controla por sexo e informalidad.
+
+# 5. Pruebas de hipótesis
+
+H₀: no hay diferencia entre hombres y mujeres. α = 0,05.
+
+```{r diseno, include=FALSE}
+con_diseno <- FALSE
+if (usa_csv) {
+  estr <- intersect(c("ESTRATO", "ESTRATOGEO", "estrato"), names(ocup))[1]
+  cong <- intersect(c("CONGLOMERADO", "CONGLOME", "conglome", "UPM"), names(ocup))[1]
+  con_diseno <- !is.na(estr) && !is.na(cong)
+  if (con_diseno) {
+    library(survey); options(survey.lonely.psu = "adjust")
+    dis <- svydesign(ids = reformulate(cong), strata = reformulate(estr), weights = ~FAC300_ANUAL, data = ocup, nest = TRUE)
+    dis_ing <- subset(dis, !is.na(ing) & ing > 0)
+  }
+}
+```
+
+```{r pruebas, results='asis'}
+if (con_diseno) {
+  t_ing <- svyttest(ing ~ mujer, dis_ing)
+  t_inf <- svyttest(informal ~ mujer, dis)
+  print(tabla(data.frame(Prueba = c("Ingreso medio (S/), mujeres - hombres", "Informalidad (pp), mujeres - hombres"),
+    Diferencia = round(c(t_ing$estimate, t_inf$estimate * 100), 2),
+    t = round(c(t_ing$statistic, t_inf$statistic), 2),
+    p = format.pval(c(t_ing$p.value, t_inf$p.value), digits = 3, eps = .001)), row.names = FALSE))
+} else {
+  print(tabla(data.frame(Prueba = c("Ingreso medio", "Tasa de informalidad"), Hombres = c("S/ 1 559", "78,7 %"),
+    Mujeres = c("S/ 1 223", "81,9 %"), t = c("5,94", "2,52"), p = c("< 0,001", "0,012"))))
+  cat("\n*Valores del informe de la Entrega 2 (prueba con diseño muestral).*\n")
+}
+```
+
+La brecha de ingreso es significativa y además grande. La brecha de informalidad por sexo es significativa pero pequeña frente a un nivel general cercano al 80 %.
+
+# 6. Regresión lineal múltiple
+
+$$\ln(Ingreso_i) = \beta_0 + \beta_1 Mujer_i + \beta_2 Informal_i + \beta_3 Educ_i + \varepsilon_i$$
+
+```{r regresion, results='asis'}
+if (usa_csv) {
+  f <- lning ~ mujer + informal + educ
+  m <- if (con_diseno) svyglm(f, design = subset(dis_ing, !is.na(educ)) |> update(lning = log(ing))) else lm(f, data = ing_df, weights = FAC300_ANUAL)
+  co <- as.data.frame(summary(m)$coefficients)
+  names(co) <- c("Coeficiente", "Error estándar", "t", "p")
+  co$`Efecto exacto (%)` <- c(NA, (exp(coef(m)[-1]) - 1) * 100)
+  print(tabla(co, digits = 4))
+  r2 <- with(model.frame(m), { w <- if (con_diseno) weights(m$survey.design, "sampling") else ing_df$FAC300_ANUAL[!is.na(ing_df$educ)]
+    1 - sum(w * residuals(m)^2) / sum(w * (lning - weighted.mean(lning, w))^2) })
+  cat("\nR² =", num(r2, 3), "\n")
+  if (!con_diseno) cat("\n*No se hallaron las variables de estrato y conglomerado: los errores estándar no consideran el diseño muestral.*\n")
+} else {
+  print(tabla(data.frame(Variable = c("Mujer", "Informal", "Años de educación"), Coeficiente = c(-0.3035, -0.9231, 0.0596),
+    `Error estándar` = c(0.0427, 0.0412, 0.0046), `Efecto exacto (%)` = c(-26.2, -60.3, 6.1), check.names = FALSE)))
+  cat("\n*Valores del informe de la Entrega 2; n = 5 353, R² = 0,333.*\n")
+}
+```
+
+Estos coeficientes miden **asociaciones, no causalidad**: puede haber variables omitidas (experiencia, habilidad, rama de actividad).
+
+# 7. Series de tiempo y pronósticos
+
+## 7.1 Descomposición
+
+```{r descomposicion, fig.height=6.5}
+plot(desc_stl, main = "Descomposición STL del IPC de Cusco, 2022-2024")
+```
+
+```{r estacionalidad}
+est <- data.frame(Mes = c("Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Set","Oct","Nov","Dic"),
+                  `Componente estacional (puntos de índice)` = round(as.numeric(desc_stl$time.series[1:12, "seasonal"]), 2), check.names = FALSE)
+tabla(est)
+```
+
+Con solo tres años no se puede separar un **ciclo** económico de la tendencia: el componente de tendencia recoge ambos. La estacionalidad se estima con apenas tres observaciones por mes y debe leerse con cautela.
+
+## 7.2 Validación fuera de muestra
+
+Se entrena con enero 2022 – diciembre 2023 y se pronostica 2024.
+
+```{r backtest}
+ver <- errores
+names(ver) <- c("Modelo", "RMSE", "MAPE (%)", "Inflación dic. 2024 implícita (%)")
+tabla(ver, digits = 2, row.names = FALSE)
+```
+
+```{r graf_bt}
+matplot(1:12, cbind(prueba, pred_bt), type = "l", lty = c(1, 2:6), lwd = c(3, rep(2, 5)), col = 1:6,
+        xaxt = "n", xlab = "Mes de 2024", ylab = "IPC", main = "IPC observado y pronosticado, 2024")
+axis(1, 1:12)
+legend("topleft", c("Observado", colnames(pred_bt)), col = 1:6, lty = c(1, 2:6), lwd = 2, cex = .8, bty = "n")
+```
+
+El menor error corresponde a **`r mejor`** (RMSE = `r num(errores$RMSE[1], 2)`; MAPE = `r num(errores$MAPE[1], 2)` %). La inflación observada en diciembre de 2024 fue `r num(ult$var_anual, 2)` %; el BCRP proyectaba `r num(BCRP_2024, 1)` % y este modelo implicaba `r num(errores$Inflacion_dic2024[1], 2)` %. El entrenamiento incluye la inflación alta de 2022–2023, por lo que los modelos que prolongan esa tendencia sobrestiman 2024.
+
+## 7.3 Pronóstico 2025
+
+```{r pronostico}
+tabla(data.frame(Modelo = colnames(pred_2025), `IPC dic. 2025` = pred_2025[12, ], `Inflación 2025 (%)` = infl_2025,
+                 `Diferencia con BCRP (pp)` = infl_2025 - BCRP_2025, check.names = FALSE), digits = 2, row.names = FALSE)
+```
+
+Según **`r mejor`**, la inflación de 2025 sería `r num(infl_2025[mejor], 2)` %, frente a una proyección del BCRP de `r num(BCRP_2025, 1)` %. Las cifras del BCRP se refieren a Lima Metropolitana, por lo que la comparación es referencial.
+
+```{r nota_naive, echo=FALSE, results='asis'}
+if (mejor == "Naïve") cat("El modelo Naïve mantiene el último valor, así que implica inflación cero: sirve como referencia de error, no como escenario para decidir. Para planificar conviene usar la proyección del BCRP como supuesto central.\n")
+```
+
+# 8. Recomendaciones
+
+1. **Formalización con foco rural:** es donde la informalidad es casi total.
+2. **Educación y capacitación:** se asocian con mayores ingresos y menor informalidad.
+3. **Brecha de género:** políticas de cuidado y de acceso a jornadas completas, porque parte de la brecha se relaciona con las horas trabajadas.
+4. **Poder adquisitivo:** revisar ingresos y presupuestos en términos reales y seguir el IPC de Cusco, no solo el de Lima.
+
+# 9. Limitaciones
+
+- La EPEN 2023 no permite identificar provincias y solo cubre un año.
+- La serie del IPC tiene 36 meses: los pronósticos estacionales son poco robustos.
+- Los modelos muestran asociaciones, no causalidad.
+- Los ingresos declarados pueden tener errores.
+
+# Referencias
+
+- INEI. Encuesta Permanente de Empleo Nacional 2023, Cusco.
+- INEI. Índice de Precios al Consumidor de Cusco, 2022–2024.
+- INEI. Producción y empleo informal en el Perú, 2022–2023.
+- BCRP. [Reporte de Inflación, diciembre 2023](https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2023/diciembre/reporte-de-inflacion-diciembre-2023-sintesis.pdf).
+- BCRP. [Reporte de Inflación, diciembre 2024](https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2024/diciembre/reporte-de-inflacion-diciembre-2024-sintesis.pdf).
