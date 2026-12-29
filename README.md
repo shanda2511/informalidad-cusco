@@ -19,3 +19,5 @@ Proyecto integrador de Análisis de Datos Económicos (UNSAAC, 2026-II).
 4. Abrir `reportes/reporte_final.Rmd` y pulsar **Knit**.
 
 Nota: `datos_raw/ipc_interanual_2022.csv` contiene la variación interanual de 2022, transcrita de la Entrega 1 (calcularla requiere el IPC de 2021).
+
+Nota: el CSV de la EPEN incluido es el filtro de Cusco (CCDD = 08) del archivo original del INEI.

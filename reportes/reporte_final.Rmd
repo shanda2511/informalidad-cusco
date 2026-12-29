@@ -120,10 +120,10 @@ if (usa_csv) {
   m <- if (con_diseno) svyglm(f, design = subset(dis_ing, !is.na(educ)) |> update(lning = log(ing))) else lm(f, data = ing_df, weights = FAC300_ANUAL)
   co <- as.data.frame(summary(m)$coefficients)
   names(co) <- c("Coeficiente", "Error estándar", "t", "p")
+  co$p <- format.pval(co$p, digits = 3, eps = .001)
   co$`Efecto exacto (%)` <- c(NA, (exp(coef(m)[-1]) - 1) * 100)
   print(tabla(co, digits = 4))
-  r2 <- with(model.frame(m), { w <- if (con_diseno) weights(m$survey.design, "sampling") else ing_df$FAC300_ANUAL[!is.na(ing_df$educ)]
-    1 - sum(w * residuals(m)^2) / sum(w * (lning - weighted.mean(lning, w))^2) })
+  r2 <- summary(lm(f, data = ing_df, weights = FAC300_ANUAL))$r.squared
   cat("\nR² =", num(r2, 3), "\n")
   if (!con_diseno) cat("\n*No se hallaron las variables de estrato y conglomerado: los errores estándar no consideran el diseño muestral.*\n")
 } else {
