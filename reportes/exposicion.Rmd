@@ -1,0 +1,109 @@
+---
+title: "Informalidad, ingresos e inflación en Cusco"
+subtitle: "UNSAAC · Facultad de Economía · Análisis de Datos Económicos"
+author: "Ccalloquispe, Y. L. · Cuyo, L. M. · Muñoz, S. M. · Surco, R."
+date: "2026-II"
+output: powerpoint_presentation
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = "..")
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, fig.width = 9, fig.height = 4.6, dpi = 180)
+```
+
+```{r carga, include=FALSE}
+source("scripts/01_indicadores_figuras.R", encoding = "UTF-8", local = knitr::knit_global())
+source("scripts/02_series_pronosticos.R", encoding = "UTF-8", local = knitr::knit_global())
+limpia <- labs(title = NULL, subtitle = NULL, caption = NULL)
+h <- ing_df %>% filter(!is.na(educ), !is.na(whoraT), whoraT > 0)
+m_base  <- lm(lning ~ mujer + informal + educ, data = h, weights = FAC300_ANUAL)
+m_horas <- lm(lning ~ mujer + informal + educ + log(whoraT), data = h, weights = FAC300_ANUAL)
+efecto <- function(x) num((exp(x) - 1) * 100, 1)
+```
+
+## Pregunta y datos
+
+¿Cómo se relacionan la informalidad, el sexo y la educación con el ingreso laboral en Cusco, y cómo han evolucionado los precios?
+
+- EPEN 2023 (INEI), departamento de Cusco
+- `r nrow(ing_df)` ocupados con ingreso, ponderados con el factor de expansión
+- `r nrow(ipc)` meses de IPC (2022–2024)
+
+## La inflación se frenó
+
+```{r}
+f1 + limpia
+```
+
+## El ingreso real es menor que el nominal
+
+```{r}
+f2 + limpia
+```
+
+## Dónde trabaja Cusco
+
+```{r}
+f3 + limpia
+```
+
+## Informalidad: `r num(inf_tab$tasa[2], 1)` % en Cusco
+
+```{r}
+f5 + limpia
+```
+
+## La formalidad pesa más que el sexo
+
+```{r}
+f4 + limpia
+```
+
+## Desigualdad: Gini = `r num(gini, 3)`
+
+```{r, fig.width=5.5}
+f6 + limpia
+```
+
+## Regresión del ingreso (R² = `r num(summary(m_base)$r.squared, 3)`)
+
+```{r}
+knitr::kable(data.frame(Variable = c("Mujer", "Informal", "Año de educación"),
+  Coeficiente = num(coef(m_base)[-1], 4),
+  `Efecto en el ingreso (%)` = efecto(coef(m_base)[-1]), check.names = FALSE, row.names = NULL))
+```
+
+## Brecha de la mujer: `r efecto(coef(m_base)[["mujer"]])` % sin horas, `r efecto(coef(m_horas)[["mujer"]])` % con horas
+
+```{r}
+t_h <- h %>% group_by(sexo) %>% summarise(horas = pw(whoraT, FAC300_ANUAL), menos = pw(whoraT < 40, FAC300_ANUAL) * 100)
+knitr::kable(data.frame(Sexo = t_h$sexo, `Horas por semana` = num(t_h$horas, 1),
+  `Menos de 40 horas (%)` = num(t_h$menos, 1), check.names = FALSE))
+```
+
+## Descomposición del IPC
+
+```{r}
+plot(desc_stl, labels = c("Serie", "Estacional", "Tendencia", "Residuo"))
+```
+
+## Pusimos a prueba cinco modelos
+
+```{r}
+knitr::kable(data.frame(Modelo = errores$Modelo, RMSE = num(errores$RMSE, 2), `MAPE (%)` = num(errores$MAPE, 2), check.names = FALSE))
+```
+
+## Pronóstico de 2025
+
+- Naïve: `r num(infl_2025[["Naïve"]], 1)` % (repite el último dato)
+- Holt-Winters: `r num(infl_2025[["Holt-Winters aditivo"]], 1)` % (arrastra las subidas pasadas)
+- BCRP: `r num(BCRP_2025, 1)` % (Lima Metropolitana)
+
+Naïve sirve como referencia de error; para decidir usamos la proyección del BCRP.
+
+## Qué recomendamos
+
+1. Formalización con foco en las zonas rurales
+2. Educación y capacitación
+3. Cuidado infantil y acceso de las mujeres a jornadas completas
+4. Revisar ingresos en términos reales, con el IPC de Cusco

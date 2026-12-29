@@ -45,6 +45,8 @@ f1
 f2
 ```
 
+**Lectura:** los precios subieron con fuerza en 2022 y luego la inflación se frenó (`r num(ult$var_anual, 2)` % a diciembre de 2024). Por eso el ingreso se compara en términos reales: el mismo monto en soles compra menos que en 2021.
+
 # 3. Empleo e ingresos
 
 ```{r f3, echo=FALSE, fig.height=5.4}
@@ -59,11 +61,15 @@ f4
 f5
 ```
 
+**Lectura:** el empleo se concentra en el sector agropecuario y la mayoría es informal (`r num(inf_tab$tasa[2], 1)` % en Cusco frente a `r num(INF_PERU, 1)` % en el Perú). La diferencia de ingreso entre formales e informales es mayor que la diferencia entre hombres y mujeres.
+
 # 4. Desigualdad
 
 ```{r f6, echo=FALSE, fig.width=6.8, fig.height=7.2}
 f6
 ```
+
+**Lectura:** el coeficiente de Gini del ingreso laboral es `r num(gini, 3)`. La mitad de ocupados con menores ingresos recibe `r num(sh50, 1)` % del total y el 20 % de mayores ingresos recibe `r num(sh20, 1)` %.
 
 ```{r f7, echo=FALSE, fig.height=5.9}
 f7
@@ -121,7 +127,8 @@ if (usa_csv) {
   co <- as.data.frame(summary(m)$coefficients)
   names(co) <- c("Coeficiente", "Error estándar", "t", "p")
   co$p <- format.pval(co$p, digits = 3, eps = .001)
-  co$`Efecto exacto (%)` <- c(NA, (exp(coef(m)[-1]) - 1) * 100)
+  co$`Efecto exacto (%)` <- c("—", num((exp(coef(m)[-1]) - 1) * 100, 1))
+  rownames(co) <- c("Constante", "Mujer", "Informal", "Años de educación")
   print(tabla(co, digits = 4))
   r2 <- summary(lm(f, data = ing_df, weights = FAC300_ANUAL))$r.squared
   cat("\nR² =", num(r2, 3), "\n")
@@ -134,6 +141,24 @@ if (usa_csv) {
 ```
 
 Estos coeficientes miden **asociaciones, no causalidad**: puede haber variables omitidas (experiencia, habilidad, rama de actividad).
+
+## 6.1 Horas trabajadas y brecha de género
+
+```{r horas, results='asis'}
+if (usa_csv) {
+  h <- ing_df %>% filter(!is.na(educ), !is.na(whoraT), whoraT > 0)
+  horas <- h %>% group_by(sexo) %>% summarise(
+    horas = pw(whoraT, FAC300_ANUAL), menos40 = pw(whoraT < 40, FAC300_ANUAL) * 100, .groups = "drop")
+  m_horas <- lm(lning ~ mujer + informal + educ + log(whoraT), data = h, weights = FAC300_ANUAL)
+  brecha_horas <- (exp(coef(m_horas)[["mujer"]]) - 1) * 100
+  r2_horas <- summary(m_horas)$r.squared
+  brecha_base <- (exp(coef(lm(lning ~ mujer + informal + educ, data = h, weights = FAC300_ANUAL))[["mujer"]]) - 1) * 100
+  print(tabla(data.frame(Sexo = horas$sexo, `Horas por semana` = num(horas$horas, 1),
+    `Trabaja menos de 40 horas (%)` = num(horas$menos40, 1), check.names = FALSE)))
+  cat("\nAl controlar además por las horas trabajadas, la brecha asociada a ser mujer pasa de", num(brecha_base, 1),
+      "% a", num(brecha_horas, 1), "% (R² =", num(r2_horas, 3), "). Las horas explican una parte de la brecha, pero no toda.\n")
+}
+```
 
 # 7. Series de tiempo y pronósticos
 
@@ -187,7 +212,7 @@ if (mejor == "Naïve") cat("El modelo Naïve mantiene el último valor, así que
 
 1. **Formalización con foco rural:** es donde la informalidad es casi total.
 2. **Educación y capacitación:** se asocian con mayores ingresos y menor informalidad.
-3. **Brecha de género:** políticas de cuidado y de acceso a jornadas completas, porque parte de la brecha se relaciona con las horas trabajadas.
+3. **Brecha de género:** políticas de cuidado y de acceso a jornadas completas, porque parte de la brecha se relaciona con las horas trabajadas (ver sección 6.1).
 4. **Poder adquisitivo:** revisar ingresos y presupuestos en términos reales y seguir el IPC de Cusco, no solo el de Lima.
 
 # 9. Limitaciones
@@ -199,8 +224,12 @@ if (mejor == "Naïve") cat("El modelo Naïve mantiene el último valor, así que
 
 # Referencias
 
-- INEI. Encuesta Permanente de Empleo Nacional 2023, Cusco.
-- INEI. Índice de Precios al Consumidor de Cusco, 2022–2024.
-- INEI. Producción y empleo informal en el Perú, 2022–2023.
-- BCRP. [Reporte de Inflación, diciembre 2023](https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2023/diciembre/reporte-de-inflacion-diciembre-2023-sintesis.pdf).
-- BCRP. [Reporte de Inflación, diciembre 2024](https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2024/diciembre/reporte-de-inflacion-diciembre-2024-sintesis.pdf).
+Banco Central de Reserva del Perú. (2023). *Reporte de inflación: Diciembre 2023. Síntesis*. <https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2023/diciembre/reporte-de-inflacion-diciembre-2023-sintesis.pdf>
+
+Banco Central de Reserva del Perú. (2024). *Reporte de inflación: Diciembre 2024. Síntesis*. <https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2024/diciembre/reporte-de-inflacion-diciembre-2024-sintesis.pdf>
+
+Instituto Nacional de Estadística e Informática. (s. f.-a). *Encuesta Permanente de Empleo Nacional 2023: Cusco* [Conjunto de datos].
+
+Instituto Nacional de Estadística e Informática. (s. f.-b). *Índice de precios al consumidor de Cusco, 2022–2024* [Conjunto de datos].
+
+Instituto Nacional de Estadística e Informática. (s. f.-c). *Producción y empleo informal en el Perú, 2022–2023*.
