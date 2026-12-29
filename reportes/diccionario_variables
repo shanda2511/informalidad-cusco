@@ -1,0 +1,28 @@
+# Diccionario de variables
+
+Proyecto: informalidad-Cusco.
+
+Fuentes: INEI, EPEN 2023 (Cusco) e IPC de Cusco 2022-2024.
+
+## Variables de identificación y diseño
+
+- **MES** (numérica): mes de la entrevista.
+- **FAC300_ANUAL** (numérica): factor de expansión anual.
+
+## Variables laborales y de ingreso
+
+- **ing** (numérica, soles): ingreso laboral mensual. Origen: ingtrabw.
+- **lning** (numérica): logaritmo natural del ingreso laboral.
+- **ing_real** (numérica, soles de dic. 2021): ingreso / IPC del mes × 100.
+- **informal** (dicotómica): 1 = empleo informal, 0 = formal. Origen: Informal_P.
+- **whoraT** (numérica, horas): horas trabajadas a la semana.
+
+## Variables personales y educativas
+
+- **mujer** (dicotómica): 1 = mujer, 0 = hombre. Origen: C207.
+- **educ** (numérica, años): años de educación aprobados, de 0 a 18. Origen: C366, C366_1 y C366_2.
+- **nivel** (categórica): primaria o menos, secundaria, superior no universitaria y superior universitaria. Origen: C366.
+
+## Precios
+
+- **ipc** (numérica): índice de precios al consumidor de Cusco, base dic. 2021 = 100.
