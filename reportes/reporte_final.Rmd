@@ -142,6 +142,8 @@ if (usa_csv) {
 
 Estos coeficientes miden **asociaciones, no causalidad**: puede haber variables omitidas (experiencia, habilidad, rama de actividad).
 
+**Interpretación económica:** manteniendo constantes las demás variables del modelo, ser mujer se asocia con un ingreso laboral `r num(abs(exp(coef(m)[["mujer"]]) - 1) * 100, 1)` % menor, y trabajar en la informalidad, con uno `r num(abs(exp(coef(m)[["informal"]]) - 1) * 100, 1)` % menor. Cada año adicional de educación se asocia con un ingreso `r num((exp(coef(m)[["educ"]]) - 1) * 100, 1)` % mayor. Esto sugiere que la informalidad y la educación son aspectos relevantes para las políticas de ingresos en Cusco, aunque no demuestra causalidad.
+
 ## 6.1 Horas trabajadas y brecha de género
 
 ```{r horas, results='asis'}
