@@ -1,0 +1,514 @@
+---
+output:
+  html_document:
+    theme: null
+    highlight: monochrome
+    self_contained: true
+    pandoc_args: ["--metadata", "pagetitle=Entrega 3"]
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = "..")
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, fig.width = 7.5, fig.height = 5, dpi = 200)
+```
+
+```{r carga, include=FALSE}
+for (s in c("01_indicadores_figuras", "02_series_pronosticos", "04_ciclo_mef"))
+  source(file.path("scripts", paste0(s, ".R")), encoding = "UTF-8", local = knitr::knit_global())
+limpia <- labs(title = NULL, subtitle = NULL, caption = NULL)
+nt <- 0
+notas <- c("Elaboración propia.", "Elaboración propia con datos del INEI (2025).",
+  rep("Elaboración propia con datos de la EPEN 2023 (INEI, s. f.). Cifras ponderadas.", 5),
+  rep("Elaboración propia con datos del INEI (2025).", 2), "Elaboración propia.",
+  rep("Elaboración propia con datos del INEI (2025).", 2),
+  "Elaboración propia con datos del INEI (2025), BCRP (2023) y MEF (2023).",
+  "Elaboración propia.", "Elaboración propia con proyecciones del BCRP (2024) y MEF (2024).",
+  "Ejercicio ilustrativo de elaboración propia.", "Elaboración propia.")
+tabla <- function(x, titulo, ...) {
+  nt <<- nt + 1
+  knitr::asis_output(paste0('\n\n<div class="apa" id="tabla-', nt, '"><p class="num">Tabla ', nt, '</p><p class="tit">', titulo, "</p>",
+    knitr::kable(x, format = "html", row.names = FALSE), '<p class="nota"><em>Nota.</em> ', notas[nt], if (nt == 5) paste0(" Error estándar entre paréntesis. R²: ", num(summary(m_base)$r.squared, 3), " y ", num(summary(m_horas)$r.squared, 3), "."), "</p></div>\n\n"))
+}
+ult <- tail(ipc, 1)
+h <- ing_df %>% filter(!is.na(educ), !is.na(whoraT), whoraT > 0)
+m_base  <- lm(lning ~ mujer + informal + educ, data = h, weights = FAC300_ANUAL)
+m_horas <- lm(lning ~ mujer + informal + educ + log(whoraT), data = h, weights = FAC300_ANUAL)
+ef <- function(m, v) num((exp(coef(m)[[v]]) - 1) * 100, 1)
+fechas <- seq(as.Date("2018-01-01"), by = "month", length.out = 84)
+mes_es <- c("enero","febrero","marzo","abril","mayo","junio","julio","agosto","setiembre","octubre","noviembre","diciembre")
+txt_fecha <- function(i) paste(mes_es[as.integer(format(fechas[i], "%m"))], "de", format(fechas[i], "%Y"))
+```
+
+```{=html}
+<style>
+@page { size: A4; margin: 2.54cm; @top-right { content: counter(page); font-family: "Times New Roman"; font-size: 12pt; } }
+body { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 2; max-width: none; margin: 0; color: #000; }
+p { margin: 0; text-indent: 1.27cm; text-align: left; }
+h1 { font-size: 12pt; font-weight: bold; text-align: center; margin: 0; }
+h2 { font-size: 12pt; font-weight: bold; text-align: left; margin: 0; }
+h1, h2 { break-after: avoid; }
+ul, ol { margin: 0; }
+a { color: #000; text-decoration: none; }
+.apa { break-inside: avoid; margin: 12pt 0; }
+.apa p { text-indent: 0; }
+.apa .num { font-weight: bold; }
+.apa .tit { font-style: italic; }
+.apa .nota { font-size: 10pt; line-height: 1.5; }
+table { border-collapse: collapse; width: 100%; font-size: 10pt; line-height: 1.5; border-top: 1px solid #000; border-bottom: 1px solid #000; }
+thead th { border-bottom: 1px solid #000; font-weight: normal; padding: 3px 6px; vertical-align: bottom; }
+td { padding: 2px 6px; vertical-align: top; }
+img { max-width: 100%; }
+.portada { break-after: page; text-align: center; height: 244mm; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+.portada p { text-align: center; text-indent: 0; line-height: 1.8; font-size: 14pt; }
+.portada .titulo p { font-size: 16pt; }
+.logos { display: flex; justify-content: center; align-items: center; gap: 22mm; }
+.portada .logos img { height: 62mm; margin: 0; }
+.indice { break-after: page; }
+.indice h1 { margin-bottom: 14pt; font-size: 14pt; }
+.cab { display: flex; justify-content: space-between; font-weight: bold; border-bottom: 1px solid #000; margin-bottom: 4pt; line-height: 1.5; }
+.fila { display: flex; align-items: flex-end; line-height: 1.5; padding: 2.5pt 0; break-inside: avoid; }
+.fila a { flex: 0 1 auto; max-width: 88%; }
+.fila .pts { flex: 1; border-bottom: 1.5px dotted #000; margin: 0 5px 5px; min-width: 16px; }
+.fila .pg { width: 2em; text-align: right; }
+.n1 a { font-weight: bold; }
+.n2 { padding-left: 1.27cm; }
+.ne a { display: flex; }
+.ne .eti { flex: 0 0 2.4cm; }
+.referencias p { text-indent: -1.27cm; padding-left: 1.27cm; overflow-wrap: anywhere; }
+pre { font-size: 8pt; line-height: 1.2; white-space: pre-wrap; border: none; }
+</style>
+```
+
+::: {.portada}
+::: {.bq}
+**UNIVERSIDAD NACIONAL DE SAN ANTONIO ABAD DEL CUSCO**\
+**FACULTAD DE ECONOMÍA**\
+**ESCUELA PROFESIONAL DE ECONOMÍA**
+:::
+
+```{r logos, results='asis'}
+cat('<div class="logos">')
+for (i in 1:2) cat(sprintf('<img src="%s">', knitr::image_uri(file.path("reportes/logos", paste0("logo", i, ".png")))))
+cat('</div>')
+```
+
+::: {.bq .titulo}
+**Informalidad, ingresos e inflación en Cusco: series de tiempo y pronósticos**\
+**Entrega final, Unidad III**
+:::
+
+::: {.bq}
+**Integrantes:**\
+**Ccalloquispe Alvarez, Yaedi Luz**\
+**Cuyo Lima, Lizbeth Maribel**\
+**Muñoz Mayhua, Shanda Melisa**\
+**Surco Quispe, Rosmery**
+:::
+
+::: {.bq}
+**Asignatura:** Análisis de Datos Económicos\
+**Docente:** Sany Leon Curasi\
+**Semestre:** 2026-II
+:::
+
+::: {.bq}
+**Cusco, Perú**\
+**2026**
+:::
+:::
+
+INDICES
+
+# Resumen ejecutivo
+
+Este informe integra las tres unidades del curso: la calidad y descripción del IPC, el análisis de empleo e ingresos y, en esta entrega, las series de tiempo y los pronósticos. El IPC de Cusco pasó de `r num(ipc$ipc[1], 2)` en enero de 2022 a `r num(ult$ipc, 2)` en diciembre de 2024, y la inflación anual de 2024 fue `r num(ult$var_anual, 2)` %. Entre los modelos evaluados, el menor error para 2024 lo obtuvo **`r mejor`** (RMSE = `r num(errores$RMSE[1], 2)`; MAPE = `r num(errores$MAPE[1], 2)` %). La proyección del BCRP (`r num(BCRP_2024, 1)` %) estuvo más cerca de lo observado que la del MEF (`r num(MEF_2024, 1)` %). En empleo, `r num(inf_tab$tasa[2], 1)` % de los ocupados de Cusco es informal y el coeficiente de Gini del ingreso laboral es `r num(gini, 3)`.
+
+# Introducción
+
+## Planteamiento del problema
+
+Cuando los precios suben y los ingresos no lo hacen al mismo ritmo, las familias pueden comprar menos. En Cusco este problema se agrava por la alta informalidad, porque muchos ingresos son inestables y sin protección. Para decidir se necesita saber cómo se han movido los precios, cuánto de ese movimiento es permanente o pasajero y qué se puede esperar en adelante.
+
+## Preguntas de investigación
+
+1. ¿Cómo se relacionan la informalidad, el sexo y la educación con el ingreso laboral en Cusco?
+2. ¿Qué componentes (tendencia, estacionalidad y ciclo) explican la evolución del IPC?
+3. ¿Qué método pronostica mejor el IPC y cómo se compara con las proyecciones oficiales?
+
+## Objetivos
+
+**Objetivo general:** analizar el empleo, los ingresos y la evolución de los precios en Cusco y pronosticar el IPC para orientar decisiones económicas.
+
+**Objetivos específicos:** describir la inflación 2022–2024; estimar las brechas de ingreso; descomponer la serie de precios; validar modelos de pronóstico fuera de muestra; y proponer recomendaciones.
+
+# Marco conceptual
+
+**Índice de precios al consumidor (IPC).** Mide cómo cambia el costo de un conjunto de bienes y servicios que consumen los hogares. La inflación interanual compara el IPC de un mes con el del mismo mes del año anterior.
+
+**Ingreso real.** Es el ingreso nominal descontada la inflación: Ingreso real = (Ingreso nominal / IPC) × 100.
+
+**Componentes de una serie de tiempo.** La *tendencia* es el movimiento de largo plazo; la *estacionalidad*, lo que se repite cada año en los mismos meses; el *ciclo*, las oscilaciones de más de un año alrededor de la tendencia; y el *irregular*, lo imprevisible.
+
+**Validación fuera de muestra (backtesting).** Se ocultan datos conocidos, se pronostican y se compara. El RMSE penaliza más los errores grandes y el MAPE expresa el error en porcentaje:
+
+RMSE = √[ Σ(y − ŷ)² / n ]    MAPE = (100 / n) Σ |(y − ŷ) / y|
+
+# Datos y método
+
+```{r}
+tabla(data.frame(
+  Fuente = c("IPC de Cusco 2022–2024", "IPC de Cusco 2018–2021", "EPEN 2023, Cusco", "Proyecciones BCRP y MEF"),
+  Uso = c("Descripción, modelos y backtesting", "Estimación del ciclo", "Empleo e ingresos", "Comparación de pronósticos"),
+  Observaciones = c(paste(nrow(ipc), "meses"), "48 meses", paste(nrow(ing_df), "ocupados con ingreso"), "2024 y 2025")),
+  "Fuentes de información")
+```
+
+La serie 2018–2021 está publicada con base 2009 = 100; se empalmó a la base diciembre 2021 = 100 dividiendo cada valor entre el de diciembre de 2021 y multiplicando por 100. Los resultados de la EPEN se ponderan con el factor de expansión anual (`FAC300_ANUAL`). Las pruebas de hipótesis y la regresión consideran el diseño muestral cuando las variables de estrato y conglomerado están disponibles. El IPC proviene del Instituto Nacional de Estadística e Informática (INEI, 2025) y los microdatos de la EPEN (INEI, s. f.). Las proyecciones son del Banco Central de Reserva del Perú (BCRP, 2023, 2024) y del Ministerio de Economía y Finanzas (MEF, 2023, 2024). La descomposición usa STL (Cleveland et al., 1990) y el filtro de Hodrick y Prescott (1997). Todo el procesamiento se hizo en R, con rutas relativas y un reporte dinámico en R Markdown.
+
+# Inflación y poder adquisitivo, 2022–2024
+
+```{r}
+anios <- 2022:2024
+d <- data.frame(anio = rep(anios, each = 12), ipc = ipc$ipc,
+                vm = (ipc$ipc / c(100, head(ipc$ipc, -1)) - 1) * 100, va = ipc$var_anual)
+res <- do.call(rbind, lapply(anios, function(a) { x <- d[d$anio == a, ]
+  data.frame(Año = as.character(a), `IPC promedio` = num(mean(x$ipc), 2), `IPC diciembre` = num(x$ipc[12], 2),
+             `Inflación dic-dic (%)` = num(x$va[12], 2), `Mayor var. mensual (%)` = num(max(x$vm), 2),
+             `Menor var. mensual (%)` = num(min(x$vm), 2), check.names = FALSE) }))
+tabla(res, "Indicadores anuales del IPC de Cusco")
+```
+
+<div class="apa" id="figura-1">
+<p class="num">Figura 1</p>
+<p class="tit">Variación interanual y mensual del IPC de Cusco</p>
+
+
+```{r}
+f1 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de INEI (2025).</p>
+</div>
+
+
+La inflación fue alta en 2022 y alcanzó su máximo interanual a inicios de 2023 (`r num(max(ipc$var_anual), 2)` %). Luego se desaceleró hasta un mínimo de `r num(min(ipc$var_anual), 2)` % a inicios de 2024. Que la inflación baje no significa que los precios bajen: significa que suben más despacio.
+
+<div class="apa" id="figura-2">
+<p class="num">Figura 2</p>
+<p class="tit">Ingreso laboral promedio nominal y real por mes, 2023</p>
+
+
+```{r}
+f2 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de la EPEN 2023 e IPC (INEI, s. f.).</p>
+</div>
+
+
+El ingreso real es menor que el nominal porque los precios de 2023 eran más altos que los de diciembre de 2021. Con el mismo monto en soles se compra menos.
+
+# Empleo, informalidad y desigualdad
+
+## Estructura del empleo
+
+<div class="apa" id="figura-3">
+<p class="num">Figura 3</p>
+<p class="tit">Participación sectorial del empleo en Cusco, 2023</p>
+
+
+```{r}
+f3 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de la EPEN 2023 (INEI, s. f.).</p>
+</div>
+
+
+El sector agropecuario concentra la mayor parte del empleo, seguido del comercio. Son actividades con alta informalidad, lo que explica en buena parte los ingresos bajos.
+
+## Informalidad
+
+<div class="apa" id="figura-4">
+<p class="num">Figura 4</p>
+<p class="tit">Empleo informal en Cusco y en el Perú, 2023</p>
+
+
+```{r}
+f5 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de la EPEN 2023 (INEI, s. f.).</p>
+</div>
+
+
+La informalidad de Cusco (`r num(inf_tab$tasa[2], 1)` %) supera el promedio nacional (`r num(INF_PERU, 1)` %). Es mayor en el área rural y entre quienes tienen menos educación.
+
+<div class="apa" id="figura-5">
+<p class="num">Figura 5</p>
+<p class="tit">Ingreso promedio por sexo y condición de formalidad</p>
+
+
+```{r}
+f4 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de la EPEN 2023 (INEI, s. f.).</p>
+</div>
+
+
+La diferencia de ingreso entre trabajadores formales e informales es mayor que la diferencia entre hombres y mujeres; aun así, las mujeres ganan menos en ambos grupos.
+
+## Desigualdad
+
+```{r}
+wq <- function(y, w, p) { o <- order(y); y <- y[o]; cw <- cumsum(w[o]) / sum(w); sapply(p, function(k) y[which(cw >= k)[1]]) }
+ps <- c(.10, .25, .50, .75, .90, .99)
+tabla(data.frame(Percentil = paste0("P", ps * 100), `Ingreso mensual (S/)` = num(wq(ing_df$ing, ing_df$FAC300_ANUAL, ps), 0), check.names = FALSE),
+      "Percentiles ponderados del ingreso laboral, 2023")
+```
+
+<div class="apa" id="figura-6">
+<p class="num">Figura 6</p>
+<p class="tit">Curva de Lorenz del ingreso laboral</p>
+
+
+```{r, fig.width=5.6, fig.height=5.6, out.width="70%"}
+f6 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de la EPEN 2023 (INEI, s. f.).</p>
+</div>
+
+
+El Gini es `r num(gini, 3)`. La mitad de los ocupados con menores ingresos recibe `r num(sh50, 1)` % del total, mientras que el 20 % con mayores ingresos recibe `r num(sh20, 1)` %.
+
+## Ingreso y educación
+
+<div class="apa" id="figura-7">
+<p class="num">Figura 7</p>
+<p class="tit">Distribución del ingreso por sexo y nivel educativo</p>
+
+
+```{r}
+f7 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de la EPEN 2023 (INEI, s. f.).</p>
+</div>
+
+
+<div class="apa" id="figura-8">
+<p class="num">Figura 8</p>
+<p class="tit">Ingreso laboral según años de educación, por sexo</p>
+
+
+```{r}
+f8 + limpia
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de la EPEN 2023 (INEI, s. f.).</p>
+</div>
+
+
+El ingreso aumenta con el nivel educativo en ambos sexos, pero la línea de las mujeres se mantiene por debajo.
+
+# Pruebas de hipótesis y regresión
+
+## Diferencias entre hombres y mujeres
+
+H₀: no hay diferencia entre hombres y mujeres. H₁: sí la hay. Nivel de significancia α = 0,05.
+
+```{r}
+library(survey); options(survey.lonely.psu = "adjust")
+estr <- intersect(c("ESTRATO", "ESTRATOGEO", "estrato"), names(ocup))[1]
+cong <- intersect(c("CONGLOMERADO", "CONGLOME", "conglome", "UPM"), names(ocup))[1]
+stopifnot(!is.na(estr), !is.na(cong))
+dis <- svydesign(ids = reformulate(cong), strata = reformulate(estr), weights = ~FAC300_ANUAL, data = ocup, nest = TRUE)
+dis_ing <- subset(dis, !is.na(ing) & ing > 0)
+t1 <- svyttest(ing ~ mujer, dis_ing); t2 <- svyttest(informal ~ mujer, dis)
+pv <- function(p) ifelse(p < .001, "< 0,001", num(p, 3))
+tabla(data.frame(Prueba = c("Ingreso medio (S/), mujeres − hombres", "Informalidad (pp), mujeres − hombres"),
+  Diferencia = num(c(t1$estimate, t2$estimate * 100), 1), t = num(c(t1$statistic, t2$statistic), 2),
+  `Valor p` = pv(c(t1$p.value, t2$p.value)), Decisión = "Se rechaza H₀", check.names = FALSE), "Pruebas de diferencia con diseño muestral")
+```
+
+Las dos diferencias son estadísticamente significativas. La brecha de ingreso además es grande en términos económicos; la de informalidad es pequeña frente a un nivel general muy alto en ambos sexos.
+
+## Regresión del ingreso
+
+Modelo: ln(Ingreso) = β₀ + β₁ Mujer + β₂ Informal + β₃ Educación + ε. El modelo 2 agrega β₄ ln(Horas semanales).
+
+```{r}
+dr <- update(subset(dis_ing, !is.na(educ) & !is.na(whoraT) & whoraT > 0), lning = log(ing))
+s1 <- svyglm(lning ~ mujer + informal + educ, design = dr)
+s2 <- svyglm(lning ~ mujer + informal + educ + log(whoraT), design = dr)
+celda <- function(m, i) { co <- summary(m)$coefficients; if (i > nrow(co)) "—" else paste0(num(co[i, 1], 4), " (", num(co[i, 2], 4), ")") }
+tabla(data.frame(Variable = c("Constante", "Mujer", "Informal", "Años de educación", "ln(horas semanales)"),
+  `Modelo 1` = sapply(1:5, function(i) celda(s1, i)), `Modelo 2` = sapply(1:5, function(i) celda(s2, i)), check.names = FALSE),
+  "Determinantes del ingreso laboral")
+tabla(data.frame(Variable = c("Ser mujer", "Ser informal", "Un año más de educación"),
+  `Sin horas (%)` = c(ef(m_base, "mujer"), ef(m_base, "informal"), ef(m_base, "educ")),
+  `Con horas (%)` = c(ef(m_horas, "mujer"), ef(m_horas, "informal"), ef(m_horas, "educ")), check.names = FALSE),
+  "Efecto porcentual sobre el ingreso: (e^β − 1) × 100")
+t_h <- h %>% group_by(sexo) %>% summarise(horas = pw(whoraT, FAC300_ANUAL), menos = pw(whoraT < 40, FAC300_ANUAL) * 100)
+tabla(data.frame(Sexo = t_h$sexo, `Horas por semana` = num(t_h$horas, 1), `Trabaja menos de 40 horas (%)` = num(t_h$menos, 1), check.names = FALSE),
+  "Horas trabajadas según sexo")
+```
+
+Al incluir las horas, el efecto de ser mujer pasa de `r ef(m_base, "mujer")` % a `r ef(m_horas, "mujer")` %, y el modelo explica más la variación del ingreso. Las horas explican una parte de la brecha, pero queda otra que puede relacionarse con ocupación, experiencia u otros factores no incluidos. Estos coeficientes muestran asociaciones, no causalidad.
+
+# Descomposición de la serie del IPC
+
+La estacionalidad se obtiene con STL; la tendencia, con el filtro de Hodrick-Prescott (λ = 14 400) sobre la serie desestacionalizada; y el ciclo es el promedio móvil de 7 meses de la desviación respecto de la tendencia. Se cumple que Serie = Tendencia + Estacional + Ciclo + Irregular.
+
+<div class="apa" id="figura-9">
+<p class="num">Figura 9</p>
+<p class="tit">Componentes del IPC de Cusco, 2018–2024</p>
+
+
+```{r, fig.height=5.8}
+plot(componentes, main = "")
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de INEI (2025).</p>
+</div>
+
+
+```{r}
+cm <- as.data.frame(componentes)
+tabla(data.frame(Mes = c("Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Set","Oct","Nov","Dic"),
+  `Componente estacional (puntos)` = num(cm$Estacional[1:12], 2), check.names = FALSE), "Estacionalidad del IPC por mes")
+an <- rep(2018:2024, each = 12)
+tabla(data.frame(Año = as.character(2018:2024), `IPC promedio` = num(tapply(cm$Serie, an, mean), 2),
+  `Tendencia promedio` = num(tapply(cm$Tendencia, an, mean), 2), `Ciclo promedio` = num(tapply(cm$Ciclo, an, mean), 2), check.names = FALSE),
+  "Tendencia y ciclo por año")
+```
+
+**Tendencia.** Es creciente en todo el periodo: el nivel de precios sube de forma sostenida. **Estacionalidad.** Es pequeña, menor a medio punto de índice. **Ciclo.** Alcanzó su punto más alto en `r txt_fecha(which.max(componentes[, "Ciclo"]))` (`r num(max(componentes[, "Ciclo"]), 2)` puntos sobre la tendencia) y el más bajo en `r txt_fecha(which.min(componentes[, "Ciclo"]))`. **Irregular.** Recoge choques puntuales, como los saltos de 2020 y 2023. El filtro es menos preciso en los extremos de la serie, por lo que el ciclo es una aproximación.
+
+# Modelos de pronóstico y validación fuera de muestra
+
+```{r}
+tabla(data.frame(Modelo = c("Naïve", "Naïve estacional", "Holt-Winters aditivo", "Tendencia lineal", "Tendencia + dummies mensuales"),
+  `Cómo pronostica` = c("Repite el último valor observado", "Repite el valor del mismo mes del año anterior",
+    "Actualiza nivel, tendencia y estacionalidad dando más peso a lo reciente", "Ajusta una recta IPC = a + b·t",
+    "Recta más un ajuste para cada mes"), check.names = FALSE), "Métodos evaluados")
+```
+
+Cada modelo se entrenó con enero 2022 – diciembre 2023 (24 meses) y pronosticó los 12 meses de 2024.
+
+```{r}
+bt <- data.frame(Mes = 1:12, Observado = num(prueba, 2), check.names = FALSE)
+for (n in colnames(pred_bt)) bt[[n]] <- num(pred_bt[, n], 2)
+tabla(bt, "IPC observado y pronosticado por mes, 2024")
+tabla(data.frame(Modelo = errores$Modelo, RMSE = num(errores$RMSE, 2), `MAPE (%)` = num(errores$MAPE, 2), check.names = FALSE),
+      "Errores de pronóstico fuera de muestra, 2024")
+```
+
+<div class="apa" id="figura-10">
+<p class="num">Figura 10</p>
+<p class="tit">IPC observado y pronosticado, 2024</p>
+
+
+```{r, fig.height=4.6}
+matplot(1:12, cbind(prueba, pred_bt), type = "l", lty = c(1, 2:6), lwd = c(3, rep(2, 5)), col = 1:6,
+        xaxt = "n", xlab = "Mes de 2024", ylab = "IPC")
+axis(1, 1:12)
+legend("topleft", c("Observado", colnames(pred_bt)), col = 1:6, lty = c(1, 2:6), lwd = 2, cex = .8, bty = "n")
+```
+
+<p class="nota"><em>Nota.</em> Elaboración propia con datos de INEI (2025).</p>
+</div>
+
+
+El modelo **`r mejor`** tuvo el menor RMSE y MAPE, porque en 2024 los precios casi no se movieron. Holt-Winters y los modelos de tendencia aprendieron las subidas de 2022–2023 y las prolongaron, por eso sobrestimaron 2024. Un modelo más complejo no siempre pronostica mejor.
+
+# Comparación con las proyecciones del BCRP y del MEF
+
+```{r}
+tabla(data.frame(Fuente = comparacion$Fuente, `Inflación 2024 proyectada (%)` = num(comparacion$Inflacion_2024, 2),
+  `Error en IPC dic. 2024 (puntos)` = num(comparacion$Error_IPC, 2), `Error (%)` = num(comparacion$Error_pct, 2), check.names = FALSE),
+  "Proyecciones oficiales y modelos frente al dato de diciembre de 2024")
+```
+
+La proyección del BCRP tuvo el menor error, seguida de la del MEF. El MEF, en su Marco Macroeconómico Multianual, toma la inflación de la Encuesta de Expectativas Macroeconómicas del BCRP. Las proyecciones oficiales son nacionales o de Lima Metropolitana, así que la comparación con Cusco es referencial. Esta tabla compara un solo punto (diciembre); el RMSE y el MAPE de 12 meses están en la Tabla 12.
+
+# Pronóstico 2025
+
+Los modelos se volvieron a estimar con los 36 meses disponibles.
+
+```{r}
+pr <- data.frame(Mes = 1:12)
+for (n in colnames(pred_2025)) pr[[n]] <- num(pred_2025[, n], 2)
+tabla(pr, "IPC pronosticado por mes, 2025")
+tabla(data.frame(`Modelo o fuente` = c(colnames(pred_2025), "BCRP", "MEF"),
+  `Inflación 2025 (%)` = num(c(infl_2025, BCRP_2025, MEF_2025), 1), check.names = FALSE), "Inflación proyectada para 2025, dic-dic")
+```
+
+El modelo Naïve implica inflación cero: sirve como referencia de error, no como escenario para decidir. Como supuesto central se recomienda la proyección del BCRP (`r num(BCRP_2025, 1)` %), con el `r num(MEF_2025, 1)` % del MEF como escenario más alto.
+
+```{r}
+ing_prom <- pw(ing_df$ing, ing_df$FAC300_ANUAL)
+tabla(data.frame(Escenario = c("Central (BCRP)", "Alto (MEF)"), `Inflación (%)` = num(c(BCRP_2025, MEF_2025), 1),
+  `Ingreso necesario para mantener la compra de 2023 promedio (S/)` = num(ing_prom * (1 + c(BCRP_2025, MEF_2025) / 100), 0), check.names = FALSE),
+  paste0("Efecto de un año de inflación sobre un ingreso de S/ ", num(ing_prom, 0)))
+```
+
+La última tabla es una ilustración: muestra cuánto tendría que subir el ingreso promedio para comprar lo mismo tras un año con esa inflación.
+
+# Recomendaciones de política y decisión económica
+
+```{r}
+tabla(data.frame(
+  Recomendación = c("Formalización con foco rural", "Educación y capacitación técnica", "Cuidado infantil y acceso de las mujeres a jornadas completas", "Presupuestar en términos reales", "Actualizar los pronósticos cada trimestre"),
+  `Evidencia del informe` = c("La informalidad es casi total en el área rural", "Cada año de estudio se asocia con más ingreso", "Parte de la brecha se relaciona con las horas trabajadas", "La inflación reduce el poder de compra", "La serie es corta y los modelos cambian con nuevos datos"),
+  Responsable = c("Gobierno regional, Sunafil, municipios", "Dirección de Educación e institutos", "Gobierno regional y municipios", "Entidades públicas, empresas y hogares", "Oficinas de planificación"),
+  `Indicador de seguimiento` = c("Tasa de informalidad", "Ingreso por nivel educativo", "Brecha de ingreso y de horas", "Ingreso real", "Error de pronóstico (MAPE)"), check.names = FALSE),
+  "Matriz de recomendaciones")
+```
+
+# Conclusiones
+
+1. La inflación de Cusco subió con fuerza en 2022 y se desaceleró hasta `r num(ult$var_anual, 2)` % en 2024.
+2. La tendencia de precios es creciente, la estacionalidad es pequeña y el ciclo tuvo su máximo en `r txt_fecha(which.max(componentes[, "Ciclo"]))`.
+3. Con una serie corta, el método Naïve superó a modelos más complejos en 2024.
+4. La proyección del BCRP fue más precisa que la del MEF para 2024.
+5. La informalidad (`r num(inf_tab$tasa[2], 1)` %) es el principal problema laboral.
+6. Las mujeres ganan menos aun controlando educación, informalidad y horas.
+
+**Limitaciones:** la serie de pronóstico tiene 36 meses; la EPEN 2023 cubre un solo año y no permite identificar provincias; las proyecciones oficiales no son específicas de Cusco; los modelos muestran asociaciones, no causalidad.
+
+# Referencias
+
+::: {.referencias}
+Banco Central de Reserva del Perú. (2023). *Reporte de inflación: Diciembre 2023*. https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2023/diciembre/reporte-de-inflacion-diciembre-2023-sintesis.pdf
+
+Banco Central de Reserva del Perú. (2024). *Reporte de inflación: Diciembre 2024*. https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2024/diciembre/reporte-de-inflacion-diciembre-2024-sintesis.pdf
+
+Cleveland, R. B., Cleveland, W. S., McRae, J. E., & Terpenning, I. (1990). STL: A seasonal-trend decomposition procedure based on loess. *Journal of Official Statistics, 6*(1), 3–73.
+
+Hodrick, R. J., & Prescott, E. C. (1997). Postwar U.S. business cycles: An empirical investigation. *Journal of Money, Credit and Banking, 29*(1), 1–16. https://doi.org/10.2307/2953682
+
+Instituto Nacional de Estadística e Informática. (s. f.). *Encuesta Permanente de Empleo Nacional 2023: Cusco* [Conjunto de datos].
+
+Instituto Nacional de Estadística e Informática. (2025). *Compendio estadístico, Cusco 2024*.
+
+Ministerio de Economía y Finanzas. (2023). *Marco Macroeconómico Multianual 2024-2027*. https://www.mef.gob.pe/contenidos/pol_econ/marco_macro/MMM_2024_2027.pdf
+
+Ministerio de Economía y Finanzas. (2024). *Marco Macroeconómico Multianual 2025-2028*. https://www.mef.gob.pe/contenidos/pol_econ/marco_macro/MMM_2025_2028.pdf
+:::
+
+# Apéndice: código y repositorio
+
+Repositorio: https://github.com/shanda2511/informalidad-cusco (carpetas `datos_raw`, `datos_clean`, `scripts` y `reportes`, con rutas relativas).
+
+Modelos de pronóstico (`scripts/02_series_pronosticos.R`):
+
+```{r, echo=TRUE, eval=FALSE, code=readLines("scripts/02_series_pronosticos.R", encoding = "UTF-8")}
+```
+
+Ciclo y comparación con BCRP y MEF (`scripts/04_ciclo_mef.R`):
+
+```{r, echo=TRUE, eval=FALSE, code=readLines("scripts/04_ciclo_mef.R", encoding = "UTF-8")}
+```

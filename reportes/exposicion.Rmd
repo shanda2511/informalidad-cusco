@@ -14,6 +14,7 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, fig.width 
 ```{r carga, include=FALSE}
 source("scripts/01_indicadores_figuras.R", encoding = "UTF-8", local = knitr::knit_global())
 source("scripts/02_series_pronosticos.R", encoding = "UTF-8", local = knitr::knit_global())
+source("scripts/04_ciclo_mef.R", encoding = "UTF-8", local = knitr::knit_global())
 limpia <- labs(title = NULL, subtitle = NULL, caption = NULL)
 h <- ing_df %>% filter(!is.na(educ), !is.na(whoraT), whoraT > 0)
 m_base  <- lm(lning ~ mujer + informal + educ, data = h, weights = FAC300_ANUAL)
@@ -81,10 +82,10 @@ knitr::kable(data.frame(Sexo = t_h$sexo, `Horas por semana` = num(t_h$horas, 1),
   `Menos de 40 horas (%)` = num(t_h$menos, 1), check.names = FALSE))
 ```
 
-## Descomposición del IPC
+## Descomposición del IPC (2018-2024)
 
 ```{r}
-plot(desc_stl, labels = c("Serie", "Estacional", "Tendencia", "Residuo"))
+plot(componentes, main = "")
 ```
 
 ## Pusimos a prueba cinco modelos
@@ -97,7 +98,7 @@ knitr::kable(data.frame(Modelo = errores$Modelo, RMSE = num(errores$RMSE, 2), `M
 
 - Naïve: `r num(infl_2025[["Naïve"]], 1)` % (repite el último dato)
 - Holt-Winters: `r num(infl_2025[["Holt-Winters aditivo"]], 1)` % (arrastra las subidas pasadas)
-- BCRP: `r num(BCRP_2025, 1)` % (Lima Metropolitana)
+- BCRP: `r num(BCRP_2025, 1)` % · MEF: `r num(MEF_2025, 1)` %
 
 Naïve sirve como referencia de error; para decidir usamos la proyección del BCRP.
 

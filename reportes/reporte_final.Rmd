@@ -19,6 +19,7 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width =
 ```{r carga}
 source("scripts/01_indicadores_figuras.R", encoding = "UTF-8", local = knitr::knit_global())
 source("scripts/02_series_pronosticos.R", encoding = "UTF-8", local = knitr::knit_global())
+source("scripts/04_ciclo_mef.R", encoding = "UTF-8", local = knitr::knit_global())
 tabla <- function(x, ...) knitr::kable(x, format.args = list(decimal.mark = ","), ...)
 ult <- tail(ipc, 1)
 ```
@@ -176,7 +177,13 @@ est <- data.frame(Mes = c("Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Set",
 tabla(est)
 ```
 
-Con solo tres años no se puede separar un **ciclo** económico de la tendencia: el componente de tendencia recoge ambos. La estacionalidad se estima con apenas tres observaciones por mes y debe leerse con cautela.
+La descomposición STL de 2022-2024 no separa el ciclo. Para estimarlo se amplía la serie a 2018-2024 (84 meses) y se aplica el filtro de Hodrick-Prescott: Serie = tendencia + estacionalidad + ciclo + irregular.
+
+```{r ciclo, fig.height=7.5}
+plot(componentes, main = "Componentes del IPC de Cusco, 2018-2024")
+```
+
+El ciclo mide cuánto se alejan los precios de su tendencia: es positivo cuando están por encima. Su máximo fue en `r format(seq(as.Date("2018-01-01"), by = "month", length.out = 84)[which.max(componentes[, "Ciclo"])], "%m/%Y")`. Es una estimación aproximada: el filtro es menos preciso en los extremos de la serie.
 
 ## 7.2 Validación fuera de muestra
 
@@ -197,6 +204,16 @@ legend("topleft", c("Observado", colnames(pred_bt)), col = 1:6, lty = c(1, 2:6),
 
 El menor error corresponde a **`r mejor`** (RMSE = `r num(errores$RMSE[1], 2)`; MAPE = `r num(errores$MAPE[1], 2)` %). La inflación observada en diciembre de 2024 fue `r num(ult$var_anual, 2)` %; el BCRP proyectaba `r num(BCRP_2024, 1)` % y este modelo implicaba `r num(errores$Inflacion_dic2024[1], 2)` %. El entrenamiento incluye la inflación alta de 2022–2023, por lo que los modelos que prolongan esa tendencia sobrestiman 2024.
 
+### Comparación con las proyecciones del BCRP y del MEF
+
+```{r comparacion}
+vc <- comparacion
+names(vc) <- c("Fuente", "Inflación 2024 proyectada (%)", "Error en IPC dic. 2024 (puntos)", "Error (%)")
+tabla(vc, digits = 2, row.names = FALSE)
+```
+
+La inflación observada en Cusco fue `r num(ult$var_anual, 2)` %. El MEF proyectaba `r num(MEF_2024, 1)` % para 2024 y `r num(MEF_2025, 1)` % para 2025; en su Marco Macroeconómico toma estas cifras de la encuesta de expectativas del BCRP. Son proyecciones nacionales, por lo que la comparación con Cusco es referencial. El error de esta tabla es de un solo punto (diciembre); el RMSE y el MAPE de los modelos, de los 12 meses, están arriba.
+
 ## 7.3 Pronóstico 2025
 
 ```{r pronostico}
@@ -204,7 +221,7 @@ tabla(data.frame(Modelo = colnames(pred_2025), `IPC dic. 2025` = pred_2025[12, ]
                  `Diferencia con BCRP (pp)` = infl_2025 - BCRP_2025, check.names = FALSE), digits = 2, row.names = FALSE)
 ```
 
-Según **`r mejor`**, la inflación de 2025 sería `r num(infl_2025[mejor], 2)` %, frente a una proyección del BCRP de `r num(BCRP_2025, 1)` %. Las cifras del BCRP se refieren a Lima Metropolitana, por lo que la comparación es referencial.
+Según **`r mejor`**, la inflación de 2025 sería `r num(infl_2025[mejor], 2)` %, frente a una proyección del BCRP de `r num(BCRP_2025, 1)` % y del MEF de `r num(MEF_2025, 1)` %. Las cifras del BCRP se refieren a Lima Metropolitana, por lo que la comparación es referencial.
 
 ```{r nota_naive, echo=FALSE, results='asis'}
 if (mejor == "Naïve") cat("El modelo Naïve mantiene el último valor, así que implica inflación cero: sirve como referencia de error, no como escenario para decidir. Para planificar conviene usar la proyección del BCRP como supuesto central.\n")
@@ -227,9 +244,15 @@ if (mejor == "Naïve") cat("El modelo Naïve mantiene el último valor, así que
 
 # Referencias
 
+Ministerio de Economía y Finanzas. (2023). *Marco Macroeconómico Multianual 2024-2027*. <https://www.mef.gob.pe/contenidos/pol_econ/marco_macro/MMM_2024_2027.pdf>
+
+Ministerio de Economía y Finanzas. (2024). *Marco Macroeconómico Multianual 2025-2028*. <https://www.mef.gob.pe/contenidos/pol_econ/marco_macro/MMM_2025_2028.pdf>
+
 Banco Central de Reserva del Perú. (2023). *Reporte de inflación: Diciembre 2023. Síntesis*. <https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2023/diciembre/reporte-de-inflacion-diciembre-2023-sintesis.pdf>
 
 Banco Central de Reserva del Perú. (2024). *Reporte de inflación: Diciembre 2024. Síntesis*. <https://www.bcrp.gob.pe/docs/Publicaciones/Reporte-Inflacion/2024/diciembre/reporte-de-inflacion-diciembre-2024-sintesis.pdf>
+
+Instituto Nacional de Estadística e Informática. (2025). *Compendio estadístico, Cusco 2024* [Cuadro 22.1].
 
 Instituto Nacional de Estadística e Informática. (s. f.-a). *Encuesta Permanente de Empleo Nacional 2023: Cusco* [Conjunto de datos].
 
