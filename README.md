@@ -7,7 +7,7 @@ Proyecto integrador de Análisis de Datos Económicos (UNSAAC, 2026-II).
 ## Estructura
 | Carpeta | Contenido |
 |---|---|
-| `datos_raw/` | Datos originales (no se editan) |
+| `datos_raw/` | Datos originales |
 | `datos_clean/` | Datos y resultados generados por el código |
 | `scripts/` | `01_indicadores_figuras.R`, `02_series_pronosticos.R` y `03_horas_brecha.R` |
 | `reportes/` | Reporte dinámico (`.Rmd`), su versión `.html` y las figuras |
