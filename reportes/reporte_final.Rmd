@@ -223,6 +223,7 @@ if (mejor == "Naïve") cat("El modelo Naïve mantiene el último valor, así que
 - La serie del IPC tiene 36 meses: los pronósticos estacionales son poco robustos.
 - Los modelos muestran asociaciones, no causalidad.
 - Los ingresos declarados pueden tener errores.
+- La comparación de ingresos medios y la regresión consideran solo a quienes declaran un ingreso mayor que cero; por ello excluyen, por ejemplo, a los trabajadores familiares no remunerados, y sus resultados no deben generalizarse a todos los ocupados.
 
 # Referencias
 
